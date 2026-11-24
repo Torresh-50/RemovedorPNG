@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Removedor de fundo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#1b2430; --muted:#5d6b7c; --line:#d5dbe3;
+  --accent:#2f5bea; --accent-ink:#ffffff; --chk1:#ffffff; --chk2:#d9dee5;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12171d; --panel:#1b222b; --ink:#e8edf3; --muted:#94a1b2; --line:#2e3844;
+    --accent:#6f8dff; --accent-ink:#0d1220; --chk1:#2a323c; --chk2:#1f262e; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12171d; --panel:#1b222b; --ink:#e8edf3; --muted:#94a1b2; --line:#2e3844;
+  --accent:#6f8dff; --accent-ink:#0d1220; --chk1:#2a323c; --chk2:#1f262e; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 18px;color:var(--muted);max-width:60ch}
+.grid{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.ctl{display:flex;flex-direction:column;gap:16px}
+label,.lbl{font-weight:600;font-size:.92rem;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lbl output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0 0}
+input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:6px;background:none;padding:2px;cursor:pointer}
+.hex{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 12px;border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.seg button{font-weight:400;padding:8px;font-size:.88rem;text-align:left}
+.seg button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.swatches{display:flex;gap:6px;margin-top:6px}
+.swatches button{width:32px;height:32px;padding:0;border-radius:6px}
+.swatches button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:820px){.panes{grid-template-columns:1fr}}
+.pane h2{font-size:.95rem;margin:0 0 8px}
+.stage{border:1px solid var(--line);border-radius:8px;min-height:220px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.stage canvas{max-width:100%;height:auto;display:block}
+#orig{cursor:crosshair}
+.checker{background-color:var(--chk1);background-image:linear-gradient(45deg,var(--chk2) 25%,transparent 25%,transparent 75%,var(--chk2) 75%),linear-gradient(45deg,var(--chk2) 25%,transparent 25%,transparent 75%,var(--chk2) 75%);background-size:20px 20px;background-position:0 0,10px 10px}
+.empty{color:var(--muted);text-align:center;padding:28px 18px;font-size:.95rem}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:34px 16px;text-align:center;margin-bottom:16px;background:var(--panel)}
+.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.drop p{margin:6px 0 12px;color:var(--muted)}
+.status{min-height:1.3em;font-size:.88rem;color:var(--muted);margin:10px 0 0}
+.save-img{margin-top:12px;display:none}
+.save-img img{max-width:100%;border:1px solid var(--line);border-radius:8px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Removedor de fundo</h1>
+  <p class="sub">Escolha uma imagem, clique no fundo que deseja apagar e ajuste a tolerância. Tudo acontece no seu aparelho, nada é enviado para a internet.</p>
+
+  <div class="drop" id="drop">
+    <strong>Arraste uma imagem para cá</strong>
+    <p>ou cole com Ctrl+V. Funciona melhor com fundos de uma cor só.</p>
+    <button class="primary" id="pick" type="button">Escolher imagem</button>
+    <input type="file" id="file" accept="image/*" hidden>
+  </div>
+
+  <div class="grid">
+    <div class="card ctl">
+      <div>
+        <div class="lbl">Cor do fundo</div>
+        <div class="row" style="margin-top:6px">
+          <input type="color" id="color" value="#ffffff" aria-label="Cor do fundo">
+          <span class="hex" id="hex">#FFFFFF</span>
+          <button type="button" id="auto">Detectar</button>
+        </div>
+        <p class="hint">Clique na imagem original para pegar a cor com o conta-gotas, ou use Detectar para ler os cantos.</p>
+      </div>
+      <div>
+        <label for="tol">Tolerância <output id="tolOut">40</output></label>
+        <input type="range" id="tol" min="0" max="160" value="40">
+        <p class="hint">Quanto maior, mais tons parecidos com a cor escolhida somem.</p>
+      </div>
+      <div>
+        <label for="soft">Suavizar bordas <output id="softOut">12</output></label>
+        <input type="range" id="soft" min="0" max="60" value="12">
+      </div>
+      <div>
+        <div class="lbl">O que apagar</div>
+        <div class="seg" role="group" aria-label="Modo">
+          <button type="button" id="mEdge" aria-pressed="true">Só o fundo externo</button>
+          <button type="button" id="mAll" aria-pressed="false">Toda essa cor</button>
+        </div>
+        <p class="hint">“Toda essa cor” também apaga buracos internos, como o espaço dentro de uma alça.</p>
+      </div>
+      <div>
+        <div class="lbl">Fundo da prévia</div>
+        <div class="swatches" role="group" aria-label="Fundo da prévia">
+          <button type="button" data-bg="checker" class="checker" aria-pressed="true" aria-label="Xadrez"></button>
+          <button type="button" data-bg="#ffffff" style="background:#fff" aria-pressed="false" aria-label="Branco"></button>
+          <button type="button" data-bg="#000000" style="background:#000" aria-pressed="false" aria-label="Preto"></button>
+          <button type="button" data-bg="#2fb36d" style="background:#2fb36d" aria-pressed="false" aria-label="Verde"></button>
+        </div>
+      </div>
+      <div>
+        <button type="button" class="primary" id="dl" disabled style="width:100%">Baixar PNG sem fundo</button>
+        <p class="status" id="status" role="status"></p>
+      </div>
+    </div>
+
+    <div>
+      <div class="panes">
+        <section class="pane card">
+          <h2>Original</h2>
+          <div class="stage checker"><canvas id="orig" class="hidden"></canvas><div class="empty" id="e1">Nenhuma imagem ainda.</div></div>
+        </section>
+        <section class="pane card">
+          <h2>Resultado</h2>
+          <div class="stage checker" id="resStage"><canvas id="res" class="hidden"></canvas><div class="empty" id="e2">O resultado aparece aqui.</div></div>
+        </section>
+      </div>
+      <div class="card save-img" id="saveBox">
+        <strong>Salve a imagem abaixo</strong>
+        <p class="hint">Neste aparelho o download direto não está disponível. Segure o dedo sobre a imagem (ou clique com o botão direito) e escolha salvar.</p>
+        <img id="saveImg" alt="Imagem com fundo removido">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var MAX = 2400;
+  var $ = function(id){ return document.getElementById(id); };
+  var orig = $('orig'), res = $('res'), octx = orig.getContext('2d', {willReadFrequently:true}), rctx = res.getContext('2d');
+  var src = null, fileName = 'imagem', target = [255,255,255], mode = 'edge', raf = 0;
+
+  function setStatus(t){ $('status').textContent = t || ''; }
+  function hex(c){ return '#' + c.map(function(v){ return ('0'+v.toString(16)).slice(-2); }).join('').toUpperCase(); }
+  function setTarget(c){
+    target = c;
+    $('hex').textContent = hex(c);
+    $('color').value = hex(c).toLowerCase();
+    schedule();
+  }
+
+  function loadFile(f){
+    if (!f || !/^image\//.test(f.type)) { setStatus('Escolha um arquivo de imagem.'); return; }
+    fileName = (f.name || 'imagem').replace(/\.[^.]+$/, '');
+    var url = URL.createObjectURL(f), img = new Image();
+    img.onload = function(){
+      var s = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      var w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+      orig.width = res.width = w; orig.height = res.height = h;
+      octx.clearRect(0,0,w,h); octx.drawImage(img,0,0,w,h);
+      src = octx.getImageData(0,0,w,h);
+      URL.revokeObjectURL(url);
+      orig.classList.remove('hidden'); res.classList.remove('hidden');
+      $('e1').classList.add('hidden'); $('e2').classList.add('hidden');
+      $('dl').disabled = false; $('saveBox').style.display = 'none';
+      setStatus(s < 1 ? 'Imagem reduzida para ' + w + '×' + h + ' px para ficar rápida.' : '');
+      detect();
+    };
+    img.onerror = function(){ setStatus('Não foi possível abrir essa imagem.'); };
+    img.src = url;
+  }
+
+  function detect(){
+    if (!src) return;
+    var w = src.width, h = src.height, d = src.data, pts = [[0,0],[w-3,0],[0,h-3],[w-3,h-3]], chans = [[],[],[]];
+    pts.forEach(function(p){
+      var sum = [0,0,0], n = 0;
+      for (var y = Math.max(0,p[1]); y < Math.min(h,p[1]+3); y++)
+        for (var x = Math.max(0,p[0]); x < Math.min(w,p[0]+3); x++){
+          var i = (y*w+x)*4; sum[0]+=d[i]; sum[1]+=d[i+1]; sum[2]+=d[i+2]; n++;
+        }
+      for (var c = 0; c < 3; c++) chans[c].push(sum[c]/n);
+    });
+    var med = chans.map(function(a){ a.sort(function(x,y){return x-y;}); return Math.round((a[1]+a[2])/2); });
+    setTarget(med);
+  }
+
+  function schedule(){ if (raf) return; raf = requestAnimationFrame(function(){ raf = 0; run(); }); }
+
+  function run(){
+    if (!src) return;
+    var w = src.width, h = src.height, d = new Uint8ClampedArray(src.data);
+    var tol = +$('tol').value, soft = +$('soft').value, lim = tol + soft;
+    var tr = target[0], tg = target[1], tb = target[2];
+
+    function dist(i){
+      var a = d[i]-tr, b = d[i+1]-tg, c = d[i+2]-tb;
+      return Math.sqrt(a*a + b*b + c*c);
+    }
+    function apply(i, dd){
+      var al;
+      if (dd <= tol) al = 0;
+      else if (soft === 0 || dd >= lim) return;
+      else al = Math.round((dd - tol) / soft * 255);
+      if (al < d[i+3]) {
+        if (al > 0) {
+          var k = al / 255;
+          d[i]   = Math.max(0, Math.min(255, Math.round((d[i]   - tr*(1-k)) / k)));
+          d[i+1] = Math.max(0, Math.min(255, Math.round((d[i+1] - tg*(1-k)) / k)));
+          d[i+2] = Math.max(0, Math.min(255, Math.round((d[i+2] - tb*(1-k)) / k)));
+        }
+        d[i+3] = al;
+      }
+    }
+
+    if (mode === 'all') {
+      for (var i = 0; i < d.length; i += 4) apply(i, dist(i));
+    } else {
+      var seen = new Uint8Array(w*h), stack = new Int32Array(w*h), sp = 0;
+      var orig4 = src.data;
+      function dd0(p){
+        var i = p*4, a = orig4[i]-tr, b = orig4[i+1]-tg, c = orig4[i+2]-tb;
+        return Math.sqrt(a*a + b*b + c*c);
+      }
+      function push(p){ if (!seen[p] && dd0(p) <= lim) { seen[p] = 1; stack[sp++] = p; } }
+      var x, y;
+      for (x = 0; x < w; x++){ push(x); push((h-1)*w + x); }
+      for (y = 0; y < h; y++){ push(y*w); push(y*w + w - 1); }
+      while (sp) {
+        var p = stack[--sp];
+        apply(p*4, dd0(p));
+        x = p % w; y = (p - x) / w;
+        if (x > 0) push(p-1);
+        if (x < w-1) push(p+1);
+        if (y > 0) push(p-w);
+        if (y < h-1) push(p+w);
+      }
+    }
+    rctx.putImageData(new ImageData(d, w, h), 0, 0);
+  }
+
+  // Controles
+  $('tol').addEventListener('input', function(){ $('tolOut').textContent = this.value; schedule(); });
+  $('soft').addEventListener('input', function(){ $('softOut').textContent = this.value; schedule(); });
+  $('color').addEventListener('input', function(){
+    var v = this.value; setTarget([parseInt(v.slice(1,3),16), parseInt(v.slice(3,5),16), parseInt(v.slice(5,7),16)]);
+  });
+  $('auto').addEventListener('click', detect);
+  function setMode(m){
+    mode = m;
+    $('mEdge').setAttribute('aria-pressed', m === 'edge');
+    $('mAll').setAttribute('aria-pressed', m === 'all');
+    schedule();
+  }
+  $('mEdge').addEventListener('click', function(){ setMode('edge'); });
+  $('mAll').addEventListener('click', function(){ setMode('all'); });
+
+  document.querySelectorAll('.swatches button').forEach(function(b){
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.swatches button').forEach(function(o){ o.setAttribute('aria-pressed', o === b); });
+      var st = $('resStage'), v = b.getAttribute('data-bg');
+      if (v === 'checker') { st.classList.add('checker'); st.style.background = ''; }
+      else { st.classList.remove('checker'); st.style.background = v; }
+    });
+  });
+
+  // Conta-gotas
+  orig.addEventListener('click', function(e){
+    if (!src) return;
+    var r = orig.getBoundingClientRect();
+    var x = Math.min(src.width-1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * src.width)));
+    var y = Math.min(src.height-1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * src.height)));
+    var i = (y*src.width + x)*4;
+    setTarget([src.data[i], src.data[i+1], src.data[i+2]]);
+  });
+
+  // Entrada de arquivos
+  $('pick').addEventListener('click', function(){ $('file').click(); });
+  $('file').addEventListener('change', function(){ if (this.files[0]) loadFile(this.files[0]); this.value = ''; });
+  var drop = $('drop');
+  ['dragenter','dragover'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(t){ document.addEventListener(t, function(e){ e.preventDefault(); drop.classList.remove('over'); }); });
+  document.addEventListener('drop', function(e){ if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+  document.addEventListener('paste', function(e){
+    var items = (e.clipboardData || {}).items || [];
+    for (var i = 0; i < items.length; i++) if (items[i].type.indexOf('image') === 0) { loadFile(items[i].getAsFile()); break; }
+  });
+
+  // Baixar
+  $('dl').addEventListener('click', function(){
+    if (!src) return;
+    var name = fileName + '-sem-fundo.png';
+    res.toBlob(function(blob){
+      if (!blob) { setStatus('Não foi possível gerar o PNG.'); return; }
+      var u = URL.createObjectURL(blob), l = document.createElement('a');
+      l.href = u; l.download = name;
+      document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
+      setStatus('Download iniciado. Se não abrir, use a caixa abaixo do resultado.');
+      showFallback(blob);
+    }, 'image/png');
+  });
+  function showFallback(blob){
+    var img = $('saveImg');
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    var u = URL.createObjectURL(blob); img.dataset.url = u; img.src = u;
+    $('saveBox').style.display = 'block';
+    setStatus('Salve a imagem pela caixa abaixo do resultado.');
+  }
+})();
+</script>
+</body>
+</html>
