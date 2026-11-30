@@ -1,4 +1,4 @@
-# Removedor de fundo
+# Ferramentas de imagem e arquivos
 
 Página web que remove o fundo de uma imagem por cor. Funciona direto no navegador, sem instalar nada e sem enviar a imagem para a internet.
 
@@ -36,3 +36,9 @@ python remover_fundo_ia.py fotos/ -o saida/ --cortar --fundo "#ffffff"
 ```
 
 Na primeira execução o modelo é baixado automaticamente (cerca de 170 MB).
+
+## Aba Arquivos
+
+Ferramentas de PDF que rodam no navegador: juntar, dividir, rodar, organizar, números de página, marca d'água, recortar, JPG para PDF, PDF para JPG, comprimir, PDF para Markdown, assinar, editar (texto e retângulos) e ocultar trechos de forma permanente.
+
+Ferramentas que precisam de servidor (Word/Excel/PowerPoint, senha, OCR, IA etc.) aparecem na lista como "Em breve".
