@@ -97,6 +97,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .strip canvas{width:100%;height:100%;display:block}
 .strip button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
 #dropov{position:fixed;inset:10px;z-index:50;background:rgba(30,40,60,.78);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;border:4px dashed #fff;border-radius:16px;text-align:center;padding:20px}
+#bcur{position:absolute;pointer-events:none;border:2px solid #fff;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000;border-radius:50%;transform:translate(-50%,-50%);z-index:3}
 .status{min-height:1.3em;font-size:.88rem;color:var(--muted);margin:10px 0 0}
 .save-img{margin-top:12px;display:none}
 .save-img img{max-width:100%;border:1px solid var(--line);border-radius:8px}
@@ -135,7 +136,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       </div>
     </div>
     <div class="panel" id="pCut">
-      <div><div class="lbl">Retoque com pincel</div><div class="seg"><button type="button" id="tErase" aria-pressed="false">Apagar</button><button type="button" id="tRestore" aria-pressed="false">Restaurar</button></div></div>
+      <div><div class="lbl">Ajustar o recorte</div><div class="seg"><button type="button" id="tErase" aria-pressed="false">🧽 Borracha</button><button type="button" id="tRestore" aria-pressed="false">🖌️ Restaurar</button></div><p class="hint">Passe sobre a imagem para apagar ou restaurar. Atalhos: E borracha, R restaurar, [ ] tamanho, Ctrl+Z desfazer.</p></div>
       <div><label for="brush">Tamanho do pincel <output id="brushOut">30</output></label><input type="range" id="brush" min="4" max="120" value="30"></div>
       <div><button type="button" id="clearEdits">Limpar retoques</button></div>
     </div>
@@ -154,7 +155,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <div class="g-color"><div class="lbl">Cor do fundo</div><div class="row" style="margin-top:6px"><input type="color" id="color" value="#ffffff" aria-label="Cor do fundo"><button type="button" id="auto">Detectar</button><button type="button" id="pickBtn" aria-pressed="false">Conta-gotas</button></div></div>
       <div class="g-color"><div class="lbl">O que apagar</div><div class="seg"><button type="button" id="mEdge" aria-pressed="true">Só o fundo externo</button><button type="button" id="mAll" aria-pressed="false">Toda essa cor</button></div></div>
     </div>
-    <div class="stage checker big" id="resStage"><canvas id="res"></canvas><canvas id="cmp" hidden></canvas></div>
+    <div class="stage checker big" id="resStage"><canvas id="res"></canvas><canvas id="cmp" hidden></canvas><div id="bcur" hidden></div></div>
     <p class="meta" id="info2" style="margin-top:8px"></p>
     <div class="strip" id="strip"></div>
     <p class="status" id="status" role="status"></p>
@@ -420,7 +421,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     labels();
   }
   function activate(it){
-    cur = it; setTool(null); showOriginal(false); pick = false;
+    cur = it; setTool(null); showOriginal(false); pick = false; if (!$('pCut').hidden) setTool('erase');
     cmp.width = it.w; cmp.height = it.h; cmp.getContext('2d').putImageData(it.src, 0, 0);
     syncUI(); strip(); $('dlmenu').hidden = true;
     setStatus('Fundo removido automaticamente (' + (it.set.method === 'ink' ? 'modo tinta' : 'modo cor') + '). Ajuste na aba Ajustar, se precisar.' + (it.scaled ? ' A imagem passa de 4096 px e foi reduzida.' : ''));
@@ -452,7 +453,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   document.querySelectorAll('.tb').forEach(function(b){
     b.addEventListener('click', function(){
       document.querySelectorAll('.tb').forEach(function(o){ o.setAttribute('aria-pressed', o === b); $(o.getAttribute('data-p')).hidden = o !== b; });
-      if (b.getAttribute('data-p') !== 'pCut') setTool(null);
+      if (b.getAttribute('data-p') !== 'pCut') setTool(null); else if (!tool) setTool('erase');
     });
   });
 
@@ -481,7 +482,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   function setTool(t){
     tool = (tool === t) ? null : t;
     $('tErase').setAttribute('aria-pressed', tool === 'erase'); $('tRestore').setAttribute('aria-pressed', tool === 'restore');
-    res.style.cursor = tool || pick ? 'crosshair' : ''; res.style.touchAction = tool ? 'none' : '';
+    res.style.cursor = tool ? 'none' : pick ? 'crosshair' : ''; if (!tool) $('bcur').hidden = true; res.style.touchAction = tool ? 'none' : '';
   }
   function pos(e){ var r = res.getBoundingClientRect(); return {x:(e.clientX - r.left)/r.width*cur.w, y:(e.clientY - r.top)/r.height*cur.h, k:cur.w/r.width}; }
   function stamp(cx, cy, rad){
@@ -507,6 +508,26 @@ button:disabled{opacity:.45;cursor:not-allowed}
   });
   res.addEventListener('pointermove', function(e){ if (last) paint(e); });
   ['pointerup', 'pointercancel'].forEach(function(t){ res.addEventListener(t, function(){ if (last) { last = null; scheduleSize(); } }); });
+  var bc = $('bcur'), stg = $('resStage');
+  res.addEventListener('pointermove', function(e){
+    if (!tool) { bc.hidden = true; return; }
+    var r = stg.getBoundingClientRect(); bc.style.left = (e.clientX - r.left) + 'px'; bc.style.top = (e.clientY - r.top) + 'px';
+    bc.style.width = bc.style.height = $('brush').value + 'px'; bc.hidden = false;
+  });
+  res.addEventListener('pointerleave', function(){ bc.hidden = true; });
+  function useTool(t){ document.querySelector('.tb[data-p="pCut"]').click(); if (tool !== t) setTool(t); }
+  function sizeBrush(d){ var b = $('brush'); b.value = Math.max(+b.min, Math.min(+b.max, +b.value + d)); $('brushOut').textContent = b.value; }
+  document.addEventListener('keydown', function(e){
+    if ($('tabImg').hidden || !cur || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+    var k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); }
+    else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('redo').click(); }
+    else if (e.ctrlKey || e.metaKey || e.altKey) return;
+    else if (k === 'e') useTool('erase');
+    else if (k === 'r') useTool('restore');
+    else if (k === '[') sizeBrush(-5);
+    else if (k === ']') sizeBrush(5);
+  });
   $('tErase').addEventListener('click', function(){ setTool('erase'); });
   $('tRestore').addEventListener('click', function(){ setTool('restore'); });
   $('brush').addEventListener('input', function(){ $('brushOut').textContent = this.value; });
